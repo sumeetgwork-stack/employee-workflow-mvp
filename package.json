@@ -1,0 +1,20 @@
+{
+  "name": "employee-workflow-mvp",
+  "version": "1.0.0",
+  "description": "Employee Workflow Monitoring and Task Management System - MVP Demo",
+  "main": "electron/main.js",
+  "scripts": {
+    "start:backend": "node backend/server.js",
+    "start:frontend": "npm run dev --prefix frontend",
+    "start:electron": "electron .",
+    "seed": "node backend/db/seed.js",
+    "dev": "concurrently -n BE,FE -c cyan,magenta \"npm run start:backend\" \"npm run start:frontend\"",
+    "dev:electron": "concurrently -n BE,FE,EL -c cyan,magenta,yellow \"npm run start:backend\" \"npm run start:frontend\" \"wait-on http://localhost:5173 && npm run start:electron\"",
+    "start": "npm run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "electron": "^36.3.2",
+    "wait-on": "^8.0.3"
+  }
+}
