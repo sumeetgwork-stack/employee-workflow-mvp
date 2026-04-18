@@ -124,61 +124,83 @@ export default function TaskChecklist({ api, onStartFocus, user, taskRefreshTrig
             <div className="flex items-center justify-center h-full text-slate-600">
               <p>Loading tasks...</p>
             </div>
-          ) : tasks.map(task => {
-            const cfg = statusConfig[task.status] || statusConfig.not_started;
+          ) : [1, 2, 3].map(pLevel => {
+            const pTasks = tasks.filter(t => (t.priority === pLevel) || (!t.priority && pLevel === 2));
+            if (pTasks.length === 0) return null;
+
             return (
-              <div key={task.id} className={`rounded-xl border p-4 transition-all duration-300 hover:scale-[1.01] ${cfg.color}`}>
-                <div className="flex justify-between items-start mb-2">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="text-base mt-0.5">{cfg.icon}</span>
-                    <div className="min-w-0">
-                      <h4 className="text-sm font-semibold text-white truncate">{task.title}</h4>
-                      <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{task.description}</p>
-                    </div>
-                  </div>
-                  <span className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full shrink-0 ml-2 ${cfg.badge}`}>
-                    {cfg.label}
-                  </span>
-                </div>
-
-                {/* Meta row */}
-                <div className="flex items-center gap-3 mt-3 text-[11px] text-slate-500">
-                  <span className={`px-1.5 py-0.5 rounded font-bold ${
-                    task.priority === 1 ? 'bg-red-500/20 text-red-400' :
-                    task.priority === 2 ? 'bg-amber-500/20 text-amber-400' :
-                    'bg-emerald-500/20 text-emerald-400'
+              <div key={`p-group-${pLevel}`} className="mb-6 last:mb-0">
+                <div className="flex items-center gap-2 mb-3">
+                  <h4 className={`text-xs font-bold uppercase tracking-widest ${
+                    pLevel === 1 ? 'text-red-400' :
+                    pLevel === 2 ? 'text-amber-400' :
+                    'text-emerald-400'
                   }`}>
-                    P{task.priority || 2}
-                  </span>
-                  <span>⏳ ~{task.predicted_duration_minutes}m</span>
-                  {task.actual_duration_minutes && <span>✅ {task.actual_duration_minutes}m actual</span>}
-                  <span className="flex items-center gap-1">
-                    🛠️ {Array.isArray(task.suggested_workflow) ? task.suggested_workflow.join(', ') : '—'}
-                  </span>
+                    {pLevel === 1 ? '🔥 High Priority' : pLevel === 2 ? '⚡ Medium Priority' : '✨ Low Priority'}
+                  </h4>
+                  <div className="flex-1 h-px bg-white/[0.04]"></div>
                 </div>
+                
+                <div className="space-y-3">
+                  {pTasks.map(task => {
+                    const cfg = statusConfig[task.status] || statusConfig.not_started;
+                    return (
+                      <div key={task.id} className={`rounded-xl border p-4 transition-all duration-300 hover:scale-[1.01] ${cfg.color}`}>
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span className="text-base mt-0.5">{cfg.icon}</span>
+                            <div className="min-w-0">
+                              <h4 className="text-sm font-semibold text-white truncate">{task.title}</h4>
+                              <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{task.description}</p>
+                            </div>
+                          </div>
+                          <span className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full shrink-0 ml-2 ${cfg.badge}`}>
+                            {cfg.label}
+                          </span>
+                        </div>
 
-                {/* Action buttons */}
-                {task.status !== 'done' && task.status !== 'skipped' && (
-                  <div className="flex gap-2 mt-3 justify-end">
-                    {(task.status === 'not_started' || task.status === 'in_progress') && onStartFocus && (
-                      <button
-                        onClick={() => {
-                          if (task.status === 'not_started') updateStatus(task.id, 'in_progress');
-                          onStartFocus(task);
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500/30 to-purple-500/30 hover:from-indigo-500/50 hover:to-purple-500/50 text-indigo-200 text-xs font-semibold transition border border-indigo-500/30 cursor-pointer shadow-[0_0_10px_rgba(99,102,241,0.15)]"
-                      >
-                        🎯 Focus Start
-                      </button>
-                    )}
-                    <button
-                      onClick={() => updateStatus(task.id, 'skipped')}
-                      className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-red-500/20 text-slate-400 hover:text-red-300 text-xs font-medium transition border border-white/[0.06] hover:border-red-500/20 cursor-pointer"
-                    >
-                      Skip
-                    </button>
-                  </div>
-                )}
+                        {/* Meta row */}
+                        <div className="flex items-center gap-3 mt-3 text-[11px] text-slate-500">
+                          <span className={`px-1.5 py-0.5 rounded font-bold ${
+                            task.priority === 1 ? 'bg-red-500/20 text-red-400' :
+                            task.priority === 2 ? 'bg-amber-500/20 text-amber-400' :
+                            'bg-emerald-500/20 text-emerald-400'
+                          }`}>
+                            P{task.priority || 2}
+                          </span>
+                          <span>⏳ ~{task.predicted_duration_minutes}m</span>
+                          {task.actual_duration_minutes && <span>✅ {task.actual_duration_minutes}m actual</span>}
+                          <span className="flex items-center gap-1">
+                            🛠️ {Array.isArray(task.suggested_workflow) ? task.suggested_workflow.join(', ') : '—'}
+                          </span>
+                        </div>
+
+                        {/* Action buttons */}
+                        {task.status !== 'done' && task.status !== 'skipped' && (
+                          <div className="flex gap-2 mt-3 justify-end">
+                            {(task.status === 'not_started' || task.status === 'in_progress') && onStartFocus && (
+                              <button
+                                onClick={() => {
+                                  if (task.status === 'not_started') updateStatus(task.id, 'in_progress');
+                                  onStartFocus(task);
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500/30 to-purple-500/30 hover:from-indigo-500/50 hover:to-purple-500/50 text-indigo-200 text-xs font-semibold transition border border-indigo-500/30 cursor-pointer shadow-[0_0_10px_rgba(99,102,241,0.15)]"
+                              >
+                                🎯 Focus Start
+                              </button>
+                            )}
+                            <button
+                              onClick={() => updateStatus(task.id, 'skipped')}
+                              className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-red-500/20 text-slate-400 hover:text-red-300 text-xs font-medium transition border border-white/[0.06] hover:border-red-500/20 cursor-pointer"
+                            >
+                              Skip
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
