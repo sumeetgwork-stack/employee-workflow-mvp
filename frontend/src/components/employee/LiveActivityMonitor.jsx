@@ -100,10 +100,12 @@ export default function LiveActivityMonitor({ api }) {
             </div>
           </div>
         ) : (
-          <div className="text-center py-6 text-slate-600 relative z-10">
-            <p className="text-3xl mb-2">🔄</p>
-            <p className="text-sm">Waiting for activity stream...</p>
-            <p className="text-xs text-slate-700 mt-1">First event appears in ~15 seconds</p>
+          <div className="text-center py-6 relative z-10">
+            <div className="w-12 h-12 bg-white/[0.03] border border-white/[0.06] rounded-xl flex items-center justify-center mx-auto mb-3 text-xl opacity-50">
+              💤
+            </div>
+            <p className="text-sm font-semibold text-slate-500">Focus Mode Dormant</p>
+            <p className="text-[11px] text-slate-600 mt-1 max-w-[200px] mx-auto">OS monitoring will activate automatically when you start a task.</p>
           </div>
         )}
       </div>

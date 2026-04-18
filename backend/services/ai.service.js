@@ -39,9 +39,10 @@ Analyze the Jira issue and create a logical sequence of subtasks. Focus first on
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
-        contents: prompt,
+        contents: [{ role: 'user', parts: [{ text: prompt }] }]
       });
-      const text = response.text().replace(/```json/g, '').replace(/```/g, '').trim();
+      // In @google/genai SDK, .text is a property, not a function
+      const text = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
       return JSON.parse(text);
     } catch (error) {
       console.error('Gemini API Error:', error.message);
@@ -66,9 +67,9 @@ const suggestWorkflow = async (taskTitle) => {
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
-        contents: `Given this task: "${taskTitle}" for a software developer, list the top 5 apps or tools they are likely to use. Return as a JSON array of strings only, no other text.`,
+        contents: [{ role: 'user', parts: [{ text: `Given this task: "${taskTitle}" for a software developer, list the top 5 apps or tools they are likely to use. Return as a JSON array of strings only, no other text.` }] }]
       });
-      const text = response.text().replace(/```json/g, '').replace(/```/g, '').trim();
+      const text = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
       return JSON.parse(text);
     } catch (error) {
       console.error('Gemini Workflow Error:', error.message);

@@ -56,6 +56,7 @@ db.exec(`
     suggested_workflow TEXT,
     employee_id INTEGER REFERENCES users(id),
     jira_issue_key TEXT,
+    jira_issue_title TEXT,
     priority INTEGER DEFAULT 2,
     day_number INTEGER DEFAULT 1,
     FOREIGN KEY(ticket_id) REFERENCES tickets(id)
@@ -154,7 +155,12 @@ app.get('/api/tickets/:issue_key/tasks', (req, res) => {
 // POST update task status
 app.post('/api/tasks/:id/status', (req, res) => {
   const { status } = req.body;
+  const task = db.prepare('SELECT employee_id FROM tasks WHERE id = ?').get(req.params.id);
+  
   const info = db.prepare('UPDATE tasks SET status = ? WHERE id = ?').run(status, req.params.id);
+  
+  if (task) syncDailyStats(task.employee_id);
+  
   res.json({ success: true, changes: info.changes });
 });
 
@@ -194,10 +200,77 @@ const notifyActivity = (activity) => {
   clients.forEach(c => c.write(`data: ${JSON.stringify(activity)}\n\n`));
 };
 
+const syncDailyStats = (employeeId) => {
+  const today = new Date().toISOString().split('T')[0];
+  
+  try {
+    // 1. Calculate Active Minutes & Ratios
+    const statsQuery = db.prepare(`
+      SELECT 
+        COUNT(*) as total_records,
+        SUM(CASE WHEN task_id IS NOT NULL THEN 1 ELSE 0 END) as mapped_records
+      FROM activities 
+      WHERE employee_id = ? AND start_time LIKE ?
+    `).get(employeeId, `${today}%`);
+
+    const totalRecords = statsQuery.total_records || 0;
+    const mappedRecords = statsQuery.mapped_records || 0;
+
+    const totalActiveMinutes = Math.round(totalRecords / 12); // 5s interval -> 12 per min
+    const productivityScore = totalRecords > 0 ? Math.round((mappedRecords / totalRecords) * 100) : 0;
+
+    // 2. Task counts
+    const taskStats = db.prepare(`
+      SELECT 
+        SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) as completed,
+        SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END) as skipped
+      FROM tasks 
+      WHERE employee_id = ?
+    `).get(employeeId);
+
+    // 3. Top Apps
+    const topApps = db.prepare(`
+      SELECT app_name
+      FROM activities
+      WHERE employee_id = ? AND start_time LIKE ?
+      GROUP BY app_name
+      ORDER BY COUNT(*) DESC
+      LIMIT 3
+    `).all(employeeId, `${today}%`).map(r => r.app_name);
+
+    // UPSERT
+    const existing = db.prepare('SELECT id FROM daily_stats WHERE employee_id = ? AND date = ?').get(employeeId, today);
+    
+    if (existing) {
+      db.prepare(`
+        UPDATE daily_stats SET 
+          tasks_completed = ?, 
+          tasks_skipped = ?, 
+          total_active_minutes = ?, 
+          productivity_score = ?, 
+          top_apps = ?
+        WHERE id = ?
+      `).run(taskStats.completed || 0, taskStats.skipped || 0, totalActiveMinutes, productivityScore, JSON.stringify(topApps), existing.id);
+    } else {
+      db.prepare(`
+        INSERT INTO daily_stats (employee_id, date, tasks_completed, tasks_skipped, total_active_minutes, productivity_score, top_apps)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(employeeId, today, taskStats.completed || 0, taskStats.skipped || 0, totalActiveMinutes, productivityScore, JSON.stringify(topApps));
+    }
+  } catch (err) {
+    console.error(`[StatsSync] Error for emp ${employeeId}:`, err.message);
+  }
+};
+
 // POST label an activity to a task
 app.post('/api/activity/label', (req, res) => {
   const { activityId, taskId } = req.body;
+  const activity = db.prepare('SELECT employee_id FROM activities WHERE id = ?').get(activityId);
+  
   const info = db.prepare('UPDATE activities SET task_id = ?, labeled_by = ? WHERE id = ?').run(taskId, 'user', activityId);
+  
+  if (activity) syncDailyStats(activity.employee_id);
+  
   res.json({ success: true, changes: info.changes });
 });
 
@@ -296,14 +369,15 @@ app.post('/api/ai/breakdown-ticket', async (req, res) => {
 
     // 3. Store AI-generated tasks in our local DB linked to this Jira issue and employee
     const insert = db.prepare(`
-      INSERT INTO tasks (jira_issue_key, title, description, date_assigned, predicted_duration_minutes, status, suggested_workflow, employee_id, priority, day_number)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tasks (jira_issue_key, jira_issue_title, title, description, date_assigned, predicted_duration_minutes, status, suggested_workflow, employee_id, priority, day_number)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     db.transaction(() => {
       for (const t of tasks) {
         insert.run(
           ticket.key,
+          ticket.title,
           t.title,
           t.description,
           new Date().toISOString(),
@@ -568,16 +642,20 @@ app.post('/api/tools/launch', (req, res) => {
 // ============ ACTIVITY MONITOR ============
 
 initMonitor((activity) => {
-  const activeTask = db.prepare("SELECT id FROM tasks WHERE status = 'in_progress' LIMIT 1").get();
-  const taskId = activeTask ? activeTask.id : null;
-
-  if (!taskId) return; // Do not mock/generate activity unless the user is actively working
-
+  const activeTask = db.prepare("SELECT id, employee_id FROM tasks WHERE status = 'in_progress' LIMIT 1").get();
+  
+  if (!activeTask) return; // Only start tracking if the user is in Focus Mode
+  
+  const taskId = activeTask.id;
+  const employeeId = activeTask.employee_id;
+  const timestamp = new Date().toISOString();
+  
   const info = db.prepare(
     'INSERT INTO activities (employee_id, app_name, window_title, start_time, task_id, labeled_by) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(1, activity.app_name, activity.window_title, new Date().toISOString(), taskId, 'auto');
+  ).run(employeeId, activity.app_name, activity.window_title, timestamp, taskId, 'auto');
 
-  notifyActivity({ ...activity, id: info.lastInsertRowid, task_id: taskId, start_time: new Date().toISOString() });
+  syncDailyStats(employeeId);
+  notifyActivity({ ...activity, id: info.lastInsertRowid, task_id: taskId, start_time: timestamp });
 });
 
 // ============ START SERVER ============

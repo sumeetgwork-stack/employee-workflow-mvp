@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import LiveActivityMonitor from './LiveActivityMonitor';
+import CompletedTaskList from './CompletedTaskList';
 import TaskChecklist from './TaskChecklist';
 import FocusMode from './FocusMode';
 
@@ -181,6 +182,18 @@ export default function EmployeeView({ api, user, onAiBreakdown, loadingAi, task
             </div>
           </div>
         );
+      case 'completed':
+        return (
+          <div className="flex-1 overflow-y-auto p-6 bg-[#0a0c10]">
+            <div className="max-w-4xl mx-auto h-full flex flex-col pb-10">
+              <div className="mb-6">
+                <h1 className="text-2xl font-bold text-white mb-1">Completed Tasks</h1>
+                <p className="text-sm text-slate-500">All of your deep work victories, logged securely.</p>
+              </div>
+              <CompletedTaskList api={api} user={user} taskRefreshTrigger={taskRefreshTrigger} />
+            </div>
+          </div>
+        );
       case 'settings':
         return (
           <div className="flex-1 flex items-center justify-center p-5">
@@ -200,6 +213,7 @@ export default function EmployeeView({ api, user, onAiBreakdown, loadingAi, task
     { id: 'tasks', icon: '📋', label: "Today's Tasks" },
     { id: 'tickets', icon: '🎫', label: 'Tickets' },
     { id: 'activity', icon: '📊', label: 'Activity Log' },
+    { id: 'completed', icon: '✅', label: 'Completed Tasks' },
     { id: 'settings', icon: '⚙️', label: 'Settings' }
   ];
 

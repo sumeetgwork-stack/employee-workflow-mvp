@@ -84,7 +84,11 @@ export default function TaskChecklist({ api, onStartFocus, user, taskRefreshTrig
               </p>
               <h2 className="text-lg font-bold text-white leading-snug">
                 {tasks.length > 0 
-                  ? [...new Set(tasks.map(t => t.jira_issue_key).filter(Boolean))].join(', ') || "Local Checklists"
+                  ? (() => {
+                      const uniqueTitles = [...new Set(tasks.map(t => t.jira_issue_title).filter(Boolean))];
+                      const uniqueKeys = [...new Set(tasks.map(t => t.jira_issue_key).filter(Boolean))];
+                      return uniqueTitles.length > 0 ? uniqueTitles.join(' • ') : uniqueKeys.join(', ') || "Local Checklists";
+                    })()
                   : "No tasks assigned today"
                 }
               </h2>
